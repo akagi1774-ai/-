@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>数独</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+body{font-family:-apple-system,BlinkMacSystemFont,'Hiragino Sans','Noto Sans JP',sans-serif;background:#f8f8f6;min-height:100dvh;display:flex;justify-content:center;}
+.app{padding:14px 10px 32px;width:100%;max-width:420px;}
+.header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+.header-left{display:flex;flex-direction:column;gap:2px;}
+.header-title{font-size:22px;font-weight:600;color:#1a1a1a;letter-spacing:-.5px;}
+.header-sub{font-size:12px;color:#888;}
+.stats-row{display:flex;gap:6px;margin-bottom:10px;}
+.stat{flex:1;background:#fff;border-radius:10px;border:1px solid #e8e8e4;padding:8px 6px;text-align:center;}
+.stat-label{font-size:11px;color:#999;margin-bottom:2px;}
+.stat-val{font-size:19px;font-weight:600;color:#1a1a1a;font-variant-numeric:tabular-nums;}
+.diff-row{display:flex;gap:6px;margin-bottom:10px;}
+.diff-btn{flex:1;padding:9px 0;border-radius:999px;border:1px solid #ddd;background:#fff;color:#888;font-size:13px;cursor:pointer;transition:all .15s;font-family:inherit;}
+.diff-btn.active{background:#1a1a1a;color:#fff;border-color:#1a1a1a;}
+.diff-btn:active{transform:scale(.97);}
+.board{display:grid;grid-template-columns:repeat(9,1fr);border:2.5px solid #1a1a1a;border-radius:6px;overflow:hidden;width:100%;touch-action:manipulation;}
+.cell{aspect-ratio:1;border:.5px solid #ddd;display:flex;align-items:center;justify-content:center;font-size:clamp(13px,4.2vw,19px);cursor:pointer;transition:background .1s;position:relative;user-select:none;-webkit-user-select:none;touch-action:manipulation;}
+.cell:nth-child(3n):not(:nth-child(9n)){border-right:2px solid #1a1a1a;}
+.cell:nth-child(n+19):nth-child(-n+27),.cell:nth-child(n+46):nth-child(-n+54){border-bottom:2px solid #1a1a1a;}
+.cell.given{font-weight:600;color:#1a1a1a;}
+.cell.user-input{color:#185FA5;}
+.cell.selected{background:#bdd6f0 !important;}
+.cell.highlight{background:#f0f0ec;}
+.cell.error{color:#c0392b !important;}
+.notes-grid{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);width:100%;height:100%;padding:1px;}
+.note{font-size:clamp(6px,1.5vw,8px);display:flex;align-items:center;justify-content:center;color:#aaa;line-height:1;}
+.actions-row{display:flex;gap:6px;margin:10px 0 8px;}
+.act-btn{flex:1;padding:10px 4px;border:1px solid #ddd;border-radius:10px;background:#fff;color:#666;font-size:12px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;transition:all .15s;font-family:inherit;}
+.act-btn i{font-size:20px;}
+.act-btn.active{background:#f0f0ec;color:#1a1a1a;border-color:#bbb;}
+.act-btn:active{transform:scale(.95);}
+.numpad{display:grid;grid-template-columns:repeat(9,1fr);gap:4px;margin-bottom:10px;}
+.num-btn{aspect-ratio:1;border:1px solid #ddd;border-radius:8px;background:#fff;font-size:clamp(15px,4.5vw,21px);font-weight:600;color:#1a1a1a;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .1s;touch-action:manipulation;min-height:36px;font-family:inherit;}
+.num-btn:active{transform:scale(.92);background:#f0f0ec;}
+.num-btn.used{color:#ccc;}
+.history-section{margin-top:16px;border-top:1px solid #e8e8e4;padding-top:14px;}
+.history-title{font-size:13px;font-weight:500;color:#999;margin-bottom:8px;}
+.history-list{display:flex;flex-direction:column;gap:6px;}
+.hist-item{display:flex;align-items:center;gap:8px;padding:9px 12px;background:#fff;border-radius:10px;border:1px solid #e8e8e4;}
+.hist-badge{font-size:11px;padding:3px 9px;border-radius:999px;background:#f0f0ec;color:#666;}
+.hist-time{font-size:15px;font-weight:600;color:#1a1a1a;font-variant-numeric:tabular-nums;margin-left:auto;}
+.hist-miss{font-size:12px;color:#aaa;}
+.overlay-bg{min-height:220px;background:rgba(0,0,0,.38);display:flex;align-items:center;justify-content:center;border-radius:14px;margin-top:10px;}
+.modal{background:#fff;border-radius:16px;padding:28px 24px;text-align:center;width:250px;}
+.modal h3{font-size:22px;font-weight:600;margin-bottom:6px;color:#1a1a1a;}
+.modal p{font-size:13px;color:#888;margin-bottom:18px;}
+.modal-btns{display:flex;flex-direction:column;gap:8px;}
+.modal-btns button{padding:12px;border-radius:10px;border:1px solid #ddd;font-size:14px;cursor:pointer;background:#fff;color:#1a1a1a;font-family:inherit;transition:all .15s;}
+.modal-btns button.primary{background:#1a1a1a;color:#fff;border-color:#1a1a1a;}
+.modal-btns button:active{transform:scale(.97);}
+.refresh-btn{width:44px;height:44px;padding:0;border:1px solid #ddd;border-radius:10px;background:#fff;color:#666;font-size:20px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s;}
+.refresh-btn:active{transform:scale(.95);}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <div class="header-left">
+      <span class="header-title">数独</span>
+      <span class="header-sub" id="header-sub">かんたん</span>
+    </div>
+    <button class="refresh-btn" onclick="newGame()" aria-label="新しいゲーム"><i class="ti ti-refresh"></i></button>
+  </div>
+  <div class="stats-row">
+    <div class="stat"><div class="stat-label">タイム</div><div class="stat-val" id="timer">00:00</div></div>
+    <div class="stat"><div class="stat-label">ミス</div><div class="stat-val" id="mcount">0<span style="font-size:12px;font-weight:400;color:#aaa">/3</span></div></div>
+    <div class="stat"><div class="stat-label">ベスト</div><div class="stat-val" id="best">--:--</div></div>
+  </div>
+  <div class="diff-row">
+    <button class="diff-btn active" onclick="setDiff(this,'easy')">かんたん</button>
+    <button class="diff-btn" onclick="setDiff(this,'normal')">ふつう</button>
+    <button class="diff-btn" onclick="setDiff(this,'hard')">むずかしい</button>
+  </div>
+  <div class="board" id="board"></div>
+  <div class="actions-row">
+    <button class="act-btn" id="btn-note" onclick="toggleNote()"><i class="ti ti-pencil"></i><span>メモ</span></button>
+    <button class="act-btn" onclick="undo()"><i class="ti ti-arrow-back-up"></i><span>戻す</span></button>
+    <button class="act-btn" onclick="useHint()"><i class="ti ti-bulb"></i><span>ヒント(<span id="hcount">3</span>)</span></button>
+    <button class="act-btn" onclick="eraseCell()"><i class="ti ti-eraser"></i><span>消す</span></button>
+  </div>
+  <div class="numpad" id="numpad"></div>
+  <div id="modal-area"></div>
+  <div class="history-section">
+    <div class="history-title">クリア記録</div>
+    <div class="history-list" id="history-list"></div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY='sudoku_v2';
+const HIST_KEY='sudoku_hist';
+let sol=[],puzzle=[],grid=[],notes=[],sel=-1,noteMode=false,mistakes=0,hints=3,timerVal=0,timerID=null,diff='easy',gameOver=false,undoStack=[];
+
+function save(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify({sol,puzzle,grid,notes:notes.map(s=>[...s]),sel,noteMode,mistakes,hints,timerVal,diff,gameOver}));}catch(e){}}
+function load(){
+  try{
+    const raw=localStorage.getItem(STORAGE_KEY);
+    if(!raw)return false;
+    const d=JSON.parse(raw);
+    sol=d.sol;puzzle=d.puzzle;grid=d.grid;notes=d.notes.map(a=>new Set(a));
+    sel=d.sel;noteMode=d.noteMode;mistakes=d.mistakes;hints=d.hints??3;timerVal=d.timerVal;diff=d.diff;gameOver=d.gameOver;
+    return true;
+  }catch(e){return false;}
+}
+function loadHistory(){try{const r=localStorage.getItem(HIST_KEY);return r?JSON.parse(r):[];}catch(e){return[];}}
+function saveHistory(entry){try{const h=loadHistory();h.unshift(entry);localStorage.setItem(HIST_KEY,JSON.stringify(h.slice(0,10)));}catch(e){}}
+function renderHistory(){
+  const h=loadHistory();
+  const el=document.getElementById('history-list');
+  if(!h.length){el.innerHTML='<span style="font-size:13px;color:#aaa;">まだ記録がありません</span>';return;}
+  const labels={easy:'かんたん',normal:'ふつう',hard:'むずかしい'};
+  el.innerHTML=h.map(e=>`<div class="hist-item"><span class="hist-badge">${labels[e.diff]}</span><span class="hist-miss">ミス${e.mistakes}</span><span class="hist-time">${e.time}</span></div>`).join('');
+}
+function loadBest(){
+  const h=loadHistory().filter(e=>e.diff===diff);
+  if(!h.length){document.getElementById('best').textContent='--:--';return;}
+  const best=h.reduce((a,b)=>secFromTime(a.time)<secFromTime(b.time)?a:b);
+  document.getElementById('best').textContent=best.time;
+}
+function secFromTime(t){const[m,s]=t.split(':').map(Number);return m*60+s;}
+
+function box(i){return Math.floor(i/27)*27+Math.floor((i%9)/3)*3;}
+function valid(g,i,v){
+  const r=Math.floor(i/9)*9,c=i%9,b=box(i);
+  for(let j=0;j<9;j++){if(g[r+j]===v||g[j*9+c]===v)return false;}
+  for(let j=0;j<3;j++)for(let k=0;k<3;k++)if(g[b+j*9+k]===v)return false;
+  return true;
+}
+function generate(){
+  let g=Array(81).fill(0);
+  function fill(pos){
+    if(pos===81)return true;
+    if(g[pos]!==0)return fill(pos+1);
+    let nums=[1,2,3,4,5,6,7,8,9].sort(()=>Math.random()-.5);
+    for(let n of nums){if(valid(g,pos,n)){g[pos]=n;if(fill(pos+1))return true;g[pos]=0;}}
+    return false;
+  }
+  fill(0);return g;
+}
+function makePuzzle(s,removes){
+  let p=[...s],cells=[...Array(81).keys()].sort(()=>Math.random()-.5);
+  for(let i=0;i<removes;i++)p[cells[i]]=0;
+  return p;
+}
+
+function setDiff(el,d){
+  diff=d;
+  document.querySelectorAll('.diff-btn').forEach(b=>b.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('header-sub').textContent=el.textContent;
+  newGame();
+}
+function newGame(){
+  gameOver=false;mistakes=0;hints=3;undoStack=[];
+  document.getElementById('mcount').textContent='0';
+  document.getElementById('hcount').textContent='3';
+  document.getElementById('modal-area').innerHTML='';
+  clearInterval(timerID);timerVal=0;updateTimer();
+  sol=generate();
+  const removes={easy:35,normal:45,hard:55}[diff];
+  puzzle=makePuzzle(sol,removes);
+  grid=[...puzzle];notes=Array(81).fill(null).map(()=>new Set());
+  noteMode=false;document.getElementById('btn-note').classList.remove('active');
+  sel=-1;renderBoard();startTimer();save();loadBest();
+}
+function renderBoard(){
+  const board=document.getElementById('board');
+  board.innerHTML='';
+  const numCounts=Array(10).fill(0);
+  grid.forEach(v=>{if(v>0)numCounts[v]++;});
+  for(let i=0;i<81;i++){
+    const cell=document.createElement('div');
+    cell.className='cell';
+    if(puzzle[i]!==0){
+      cell.classList.add('given');cell.textContent=puzzle[i];
+    }else if(grid[i]!==0){
+      cell.classList.add('user-input');
+      if(grid[i]!==sol[i])cell.classList.add('error');
+      cell.textContent=grid[i];
+    }else if(notes[i].size>0){
+      const nd=document.createElement('div');nd.className='notes-grid';
+      for(let n=1;n<=9;n++){const s=document.createElement('div');s.className='note';s.textContent=notes[i].has(n)?n:'';nd.appendChild(s);}
+      cell.appendChild(nd);
+    }
+    if(i===sel)cell.classList.add('selected');
+    else if(sel!==-1){
+      const r=Math.floor(i/9),sr=Math.floor(sel/9),c=i%9,sc=sel%9;
+      const b=Math.floor(r/3)*3+Math.floor(c/3),sb=Math.floor(sr/3)*3+Math.floor(sc/3);
+      if(r===sr||c===sc||b===sb)cell.classList.add('highlight');
+      const selVal=grid[sel]||puzzle[sel];
+      if(selVal&&(grid[i]===selVal||puzzle[i]===selVal))cell.classList.add('highlight');
+    }
+    cell.addEventListener('click',()=>selectCell(i));
+    board.appendChild(cell);
+  }
+  buildNumpad(numCounts);
+}
+function selectCell(i){if(gameOver)return;sel=i;renderBoard();}
+function inputNum(n){
+  if(sel===-1||gameOver)return;
+  if(puzzle[sel]!==0)return;
+  undoStack.push({i:sel,v:grid[sel],notes:[...notes[sel]],mistakes});
+  if(n===0){grid[sel]=0;notes[sel].clear();}
+  else if(noteMode){
+    if(grid[sel]!==0)return;
+    notes[sel].has(n)?notes[sel].delete(n):notes[sel].add(n);
+  }else{
+    notes[sel].clear();grid[sel]=n;
+    if(n!==sol[sel]){
+      mistakes++;
+      document.getElementById('mcount').textContent=mistakes;
+      if(mistakes>=3){gameOver=true;clearInterval(timerID);save();showModal('lose');}
+    }else{
+      removeNoteFromPeers(sel,n);
+      if(grid.every((v,i)=>puzzle[i]!==0||v===sol[i])){
+        gameOver=true;clearInterval(timerID);
+        const tStr=fmtTime(timerVal);
+        saveHistory({diff,time:tStr,mistakes});
+        renderHistory();save();showModal('win',tStr);
+      }
+    }
+  }
+  renderBoard();save();
+}
+function removeNoteFromPeers(idx,v){
+  const r=Math.floor(idx/9)*9,c=idx%9,b=box(idx);
+  for(let j=0;j<9;j++){notes[r+j].delete(v);notes[j*9+c].delete(v);}
+  for(let j=0;j<3;j++)for(let k=0;k<3;k++)notes[b+j*9+k].delete(v);
+}
+function toggleNote(){noteMode=!noteMode;document.getElementById('btn-note').classList.toggle('active',noteMode);}
+function eraseCell(){inputNum(0);}
+function undo(){
+  if(!undoStack.length)return;
+  const s=undoStack.pop();
+  grid[s.i]=s.v;notes[s.i]=new Set(s.notes);mistakes=s.mistakes;
+  document.getElementById('mcount').textContent=mistakes;
+  renderBoard();save();
+}
+function useHint(){
+  if(hints<=0||sel===-1||gameOver)return;
+  if(puzzle[sel]!==0||grid[sel]===sol[sel])return;
+  hints--;document.getElementById('hcount').textContent=hints;
+  undoStack.push({i:sel,v:grid[sel],notes:[...notes[sel]],mistakes});
+  notes[sel].clear();grid[sel]=sol[sel];
+  removeNoteFromPeers(sel,sol[sel]);
+  if(grid.every((v,i)=>puzzle[i]!==0||v===sol[i])){
+    gameOver=true;clearInterval(timerID);
+    const tStr=fmtTime(timerVal);
+    saveHistory({diff,time:tStr,mistakes});
+    renderHistory();save();showModal('win',tStr);
+  }
+  renderBoard();save();
+}
+function buildNumpad(counts){
+  const pad=document.getElementById('numpad');
+  pad.innerHTML='';
+  for(let n=1;n<=9;n++){
+    const b=document.createElement('button');b.className='num-btn';
+    if(counts&&counts[n]>=9)b.classList.add('used');
+    b.textContent=n;b.addEventListener('click',()=>inputNum(n));
+    pad.appendChild(b);
+  }
+}
+function startTimer(){timerID=setInterval(()=>{timerVal++;updateTimer();save();},1000);}
+function updateTimer(){document.getElementById('timer').textContent=fmtTime(timerVal);}
+function fmtTime(s){return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');}
+function showModal(type,timeStr){
+  const area=document.getElementById('modal-area');
+  const isWin=type==='win';
+  area.innerHTML=`<div class="overlay-bg"><div class="modal"><h3>${isWin?'クリア！':'ゲームオーバー'}</h3><p>${isWin?`タイム: ${timeStr}　ミス: ${mistakes}回`:'ミスが3回になりました'}</p><div class="modal-btns"><button class="primary" onclick="document.getElementById('modal-area').innerHTML='';newGame()">新しいゲーム</button><button onclick="document.getElementById('modal-area').innerHTML=''">閉じる</button></div></div></div>`;
+}
+document.addEventListener('keydown',e=>{
+  if(e.key>='1'&&e.key<='9')inputNum(parseInt(e.key));
+  if(e.key==='Backspace'||e.key==='Delete')inputNum(0);
+  if(e.key==='n'||e.key==='N'){noteMode=!noteMode;document.getElementById('btn-note').classList.toggle('active',noteMode);}
+  if(sel!==-1){
+    if(e.key==='ArrowRight'&&sel%9<8)selectCell(sel+1);
+    if(e.key==='ArrowLeft'&&sel%9>0)selectCell(sel-1);
+    if(e.key==='ArrowDown'&&sel<72)selectCell(sel+9);
+    if(e.key==='ArrowUp'&&sel>8)selectCell(sel-9);
+  }
+});
+const restored=load();
+if(restored&&!gameOver){
+  document.querySelectorAll('.diff-btn').forEach(b=>{
+    const labels={easy:'かんたん',normal:'ふつう',hard:'むずかしい'};
+    b.classList.toggle('active',b.textContent===labels[diff]);
+  });
+  document.getElementById('header-sub').textContent={easy:'かんたん',normal:'ふつう',hard:'むずかしい'}[diff];
+  document.getElementById('mcount').textContent=mistakes;
+  document.getElementById('hcount').textContent=hints;
+  updateTimer();renderBoard();
+  if(!gameOver)startTimer();
+}else{newGame();}
+renderHistory();loadBest();
+</script>
+</body>
+</html>
