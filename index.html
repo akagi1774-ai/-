@@ -43,7 +43,7 @@ body.dark .diff-btn.active{background:#f0f0ec;color:#1a1a1a;border-color:#f0f0ec
 .board{display:grid;grid-template-columns:repeat(9,1fr);border-radius:6px;overflow:hidden;width:100%;touch-action:manipulation;}
 body.light .board{border:2.5px solid #1a1a1a;}
 body.dark .board{border:2.5px solid #ccc;}
-.cell{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:clamp(13px,4.2vw,19px);cursor:pointer;transition:background .08s;position:relative;user-select:none;-webkit-user-select:none;touch-action:manipulation;}
+.cell{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:clamp(13px,4.2vw,19px);cursor:pointer;transition:background .08s;position:relative;user-select:none;-webkit-user-select:none;touch-action:manipulation;overflow:hidden;}
 body.light .cell{border:.5px solid #ddd;}
 body.dark .cell{border:.5px solid #333;}
 body.light .cell:nth-child(3n):not(:nth-child(9n)){border-right:2px solid #1a1a1a;}
@@ -63,8 +63,8 @@ body.light .cell.highlight{background:#e8eef5;}
 body.dark .cell.highlight{background:#252d35;}
 body.light .cell.same-num{background:#1a6bbf;color:#fff !important;}
 body.dark .cell.same-num{background:#1a5fa8;color:#fff !important;}
-.notes-grid{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);width:100%;height:100%;padding:1px;}
-.note{font-size:clamp(6px,1.5vw,8px);display:flex;align-items:center;justify-content:center;line-height:1;}
+.notes-grid{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);width:100%;height:100%;position:absolute;top:0;left:0;padding:1px;}
+.note{font-size:clamp(6px,1.5vw,8px);display:flex;align-items:center;justify-content:center;line-height:1;overflow:hidden;}
 body.light .note{color:#aaa;}
 body.dark .note{color:#555;}
 .actions-row{display:flex;gap:6px;margin:10px 0 8px;}
@@ -211,9 +211,39 @@ function generate(){
   }
   fill(0);return g;
 }
+function countSolutions(g,limit){
+  let count=0;
+  function solve(pos){
+    if(count>=limit)return;
+    if(pos===81){count++;return;}
+    if(g[pos]!==0){solve(pos+1);return;}
+    for(let n=1;n<=9;n++){
+      if(valid(g,pos,n)){g[pos]=n;solve(pos+1);g[pos]=0;}
+      if(count>=limit)return;
+    }
+  }
+  solve(0);return count;
+}
 function makePuzzle(s,removes){
-  let p=[...s],cells=[...Array(81).keys()].sort(()=>Math.random()-.5);
-  for(let i=0;i<removes;i++)p[cells[i]]=0;
+  const p=[...s];
+  // 9ブロックから均等に候補を取り出して並べる（偏り防止）
+  const blockCells=Array.from({length:9},(_,b)=>{
+    const br=Math.floor(b/3)*3,bc=(b%3)*3,cells=[];
+    for(let r=0;r<3;r++)for(let c=0;c<3;c++)cells.push((br+r)*9+(bc+c));
+    return cells.sort(()=>Math.random()-.5);
+  });
+  const order=[];
+  for(let i=0;i<9;i++){
+    const bi=[...Array(9).keys()].sort(()=>Math.random()-.5);
+    for(const b of bi)if(i<blockCells[b].length)order.push(blockCells[b][i]);
+  }
+  let removed=0;
+  for(const idx of order){
+    if(removed>=removes)break;
+    const backup=p[idx];p[idx]=0;
+    if(countSolutions([...p],2)!==1)p[idx]=backup;
+    else removed++;
+  }
   return p;
 }
 function setDiff(el,d){
